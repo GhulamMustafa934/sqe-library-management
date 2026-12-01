@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LibraryHub UI</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        form { margin-bottom: 20px; }
+        input { margin-right: 10px; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .error { color: red; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Library Catalog</h1>
+        
+        <div id="error-message" class="error"></div>
+
+        <form id="add-book-form">
+            <input type="text" id="title-input" placeholder="Title" required>
+            <input type="text" id="isbn-input" placeholder="ISBN" required>
+            <input type="text" id="author-input" placeholder="Author" required>
+            <input type="number" id="copies-input" placeholder="Copies" value="1" min="1" required>
+            <button type="button" id="add-btn">Add Book</button>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>ISBN</th>
+                    <th>Author</th>
+                    <th>Available Copies</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="book-list">
+                <!-- Rows will be inserted here by JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:5000';
+        const MEMBER_ID = '501'; // Hardcoded member for this UI
+
+        // Fetch and display books
+        async function loadBooks() {
+            const response = await fetch(`${API_URL}/books`);
+            const books = await response.json();
+            const tbody = document.getElementById('book-list');
+            tbody.innerHTML = '';
+
+            books.forEach(book => {
+                const tr = document.createElement('tr');
+                tr.id = `row-${book.isbn}`;
+                tr.innerHTML = `
+                    <td>${book.title}</td>
+                    <td>${book.isbn}</td>
+                    <td>${book.author}</td>
+                    <td id="copies-${book.isbn}">${book.available_copies}</td>
+                    <td>
+                        <button onclick="borrowBook('${book.isbn}')">Borrow</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Add a new book
+        document.getElementById('add-btn').addEventListener('click', async () => {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = ''; // Clear previous errors
+
+            const title = document.getElementById('title-input').value;
+            if (!title.trim()) {
+                errorDiv.textContent = 'Title cannot be empty.';
+                return; // Stop here, do not call API
+            }
+
+            const bookData = {
+                title: title,
+                isbn: document.getElementById('isbn-input').value,
+                author: document.getElementById('author-input').value,
+                total_copies: parseInt(document.getElementById('copies-input').value)
+            };
+
+            const response = await fetch(`${API_URL}/books`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(bookData)
+            });
+
+            if (response.ok) {
+                // Clear form
+                document.getElementById('title-input').value = '';
+                document.getElementById('isbn-input').value = '';
+                document.getElementById('author-input').value = '';
+                document.getElementById('copies-input').value = '1';
+                loadBooks(); // Refresh table
+            } else {
+                const error = await response.json();
+                errorDiv.textContent = error.error || 'Failed to add book.';
+            }
+        });
+
+        // Borrow a book
+        async function borrowBook(isbn) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = '';
+
+            const response = await fetch(`${API_URL}/members/${MEMBER_ID}/borrow`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isbn: isbn })
+            });
+
+            if (response.ok) {
+                loadBooks(); // Refresh table to show decreased copies
+            } else {
+                const error = await response.json();
+                errorDiv.textContent = error.error || 'Failed to borrow book.';
+            }
+        }
+
+        // Load books on page load
+        window.onload = loadBooks;
+    </script>
+</body>
+</html>

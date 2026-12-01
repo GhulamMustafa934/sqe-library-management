@@ -1,18 +1,26 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, render_template
 import sys
 import os
+import time
 
 # Add src to the path so we can import the Library and Book classes
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 from src.library import Library, fine_tier
 from src.book import Book
 
-app = Flask(__name__)
+# Update the template folder path to point to src/webapp/templates
+app = Flask(__name__, template_folder='../webapp/templates')
 
 # In-memory database for the API
 library = Library()
 
-# --- ENDPOINTS ---
+# --- UI ROUTE ---
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+# --- API ENDPOINTS ---
 
 @app.route('/books', methods=['POST'])
 def add_book():
@@ -66,6 +74,9 @@ def borrow_book(member_id):
     try:
         library.borrow_book(member_id, data['isbn'])
         book = library.books[data['isbn']]
+
+        time.sleep(1)  # Artificial 1-second delay (Task 3)
+
         return jsonify({
             "isbn": book.isbn, 
             "available_copies": book.available_copies
