@@ -29,6 +29,11 @@ jobs:
         pip install -r requirements.txt
         pip install pytest pytest-cov
         
+    - name: Start Flask Server in Background
+      run: |
+        python src/api/app.py &
+        sleep 3
+        
     - name: Test with pytest
       run: |
         pytest
